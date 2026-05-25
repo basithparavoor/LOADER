@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Gateway</title>
+    <style>
+        /* --- CSS Variables & Reset --- */
+        :root {
+            --bg-main: #0a0b10;
+            --bg-glow: radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.15) 0%, rgba(0, 0, 0, 0) 70%);
+            --card-bg: rgba(15, 18, 36, 0.45);
+            --card-border: rgba(255, 255, 255, 0.06);
+            --text-main: #ffffff;
+            --text-muted: #94a3b8;
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.5);
+            --input-bg: rgba(255, 255, 255, 0.03);
+            --input-border: rgba(255, 255, 255, 0.08);
+            --input-focus: #818cf8;
+            --error-color: #ef4444;
+            --destructive: #dc2626;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- Ambient Background Glow --- */
+        .bg-visuals {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            background: var(--bg-glow);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* --- Login Container (Glassmorphism) --- */
+        .login-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 420px;
+            padding: 2.5rem;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .login-container.hidden {
+            opacity: 0;
+            transform: scale(0.95);
+            pointer-events: none;
+            display: none !important;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .header h1 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            letter-spacing: -0.025em;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #ffffff, var(--text-muted));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+
+        /* --- Form Elements --- */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.813rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background: var(--input-bg);
+            border: 1px solid var(--input-border);
+            border-radius: 8px;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .input-wrapper input:focus {
+            border-color: var(--input-focus);
+            box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 0.75rem;
+            margin-top: 0.5rem;
+            background: var(--accent);
+            border: none;
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px var(--accent-glow);
+        }
+
+        .btn-submit:hover {
+            background: #4f46e5;
+            transform: translateY(-1px);
+        }
+
+        .btn-submit:active {
+            transform: translateY(0);
+        }
+
+        .error-message {
+            color: var(--error-color);
+            font-size: 0.813rem;
+            margin-top: 0.5rem;
+            text-align: center;
+            min-height: 18px;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .error-message.visible {
+            opacity: 1;
+        }
+
+        /* --- Protected App Shell --- */
+        #app-viewport {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 20;
+            display: none;
+            background: var(--bg-main);
+        }
+
+        #app-viewport.active {
+            display: block;
+        }
+
+        #app-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            outline: none;
+        }
+
+        /* --- Floating Controls --- */
+        .floating-logout {
+            position: fixed;
+            top: 1.25rem;
+            right: 1.25rem;
+            z-index: 30;
+            padding: 0.5rem 1rem;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px;
+            color: var(--text-main);
+            font-size: 0.813rem;
+            font-weight: 500;
+            letter-spacing: 0.02em;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            display: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .floating-logout.visible {
+            display: flex;
+            align-items: center;
+        }
+
+        .floating-logout:hover {
+            background: var(--destructive);
+            border-color: var(--destructive);
+            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.4);
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-visuals"></div>
+
+    <div class="login-container" id="login-wall">
+        <div class="header">
+            <h1>Access Gateway</h1>
+            <p>Enterprise Restricted Environment</p>
+        </div>
+        <div id="login-form">
+            <div class="form-group">
+                <label for="username">Identity Token</label>
+                <div class="input-wrapper">
+                    <input type="text" id="username" autocomplete="off" placeholder="Username" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="password">Security Passkey</label>
+                <div class="input-wrapper">
+                    <input type="password" id="password" placeholder="••••••••" required>
+                </div>
+            </div>
+            <button type="button" class="btn-submit" id="submit-btn">Authorize Session</button>
+            <div class="error-message" id="error-box">Invalid credentials initialized.</div>
+        </div>
+    </div>
+
+    <div id="app-viewport">
+        <iframe id="app-frame" src="about:blank"></iframe>
+    </div>
+
+    <button class="floating-logout" id="logout-btn">Terminate Session</button>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // --- CONFIGURATION CONSTANTS ---
+            // Feel free to alter these credentials to match your access workflow requirements
+            const AUTH_CONFIG = {
+                user: "mohyaseenkvpara@gmail.com",
+                pass: "yaseen@12345"
+            };
+ const AUTH_CONFIG = {
+                user: "cmbasith786@gmail.com",
+                pass: "Basi@2005"
+            };
+
+            // SESSION KEYS
+            const SESSION_KEY = "gateway_auth_state";
+
+            /**
+             * TARGET URL OBFUSCATION
+             * Base64 hash representing your embedded Google Apps Script URL string.
+             */
+            const ENCRYPTED_TARGET_URL = "aHR0cHM6Ly9zY3JpcHQuZ29vZ2xlLmNvbS9tYWNyb3Mvcy9BS2Z5Y2J3c3pOSjAwUlRDdGhiREQ2WmFQQzEyM0VYTHVycnBiWEJfMXc3TXlBYkxuRVJEVmxFR1FTUzBfZ3huRWd1N0ZocFAvZXhlYw=="; 
+
+
+            // --- DOM ELEMENTS ---
+            const el = {
+                loginWall: document.getElementById('login-wall'),
+                usernameIn: document.getElementById('username'),
+                passwordIn: document.getElementById('password'),
+                submitBtn: document.getElementById('submit-btn'),
+                errorBox: document.getElementById('error-box'),
+                appViewport: document.getElementById('app-viewport'),
+                appFrame: document.getElementById('app-frame'),
+                logoutBtn: document.getElementById('logout-btn')
+            };
+
+            // --- CORE LOGIC ---
+
+            // Initialize App State
+            function init() {
+                if (checkSession()) {
+                    launchApplication();
+                } else {
+                    setupEventListeners();
+                }
+            }
+
+            // Verify if local session token is valid
+            function checkSession() {
+                const session = localStorage.getItem(SESSION_KEY);
+                return session === "authorized";
+            }
+
+            // Inject obfuscated target URL into frame and reveal interface
+            function launchApplication() {
+                try {
+                    // Decode destination client-side dynamically
+                    const targetUrl = atob(ENCRYPTED_TARGET_URL);
+                    
+                    el.loginWall.classList.add('hidden');
+                    el.appViewport.classList.add('active');
+                    el.logoutBtn.classList.add('visible');
+                    
+                    // Set src only if not already loaded to prevent flickering
+                    if (el.appFrame.src === "about:blank" || el.appFrame.src === "") {
+                        el.appFrame.src = targetUrl;
+                    }
+                } catch (e) {
+                    showError("Failed to resolve application routing reference.");
+                }
+            }
+
+            // Handle user credentials evaluation
+            function handleLogin() {
+                const inputUser = el.usernameIn.value.trim();
+                const inputPass = el.passwordIn.value;
+
+                if (inputUser === AUTH_CONFIG.user && inputPass === AUTH_CONFIG.pass) {
+                    hideError();
+                    localStorage.setItem(SESSION_KEY, "authorized");
+                    launchApplication();
+                } else {
+                    showError("Access Denied: Invalid Security Credentials.");
+                }
+            }
+
+            // Purge local states and completely cycle DOM execution environment
+            function handleLogout() {
+                localStorage.removeItem(SESSION_KEY);
+                window.location.reload();
+            }
+
+            // --- UI FEEDBACK HELPERS ---
+            function showError(msg) {
+                el.errorBox.textContent = msg;
+                el.errorBox.classList.add('visible');
+            }
+
+            function hideError() {
+                el.errorBox.classList.remove('visible');
+            }
+
+            // --- INTERACTIVITY ROUTINES ---
+            function setupEventListeners() {
+                // Primary Click Handler
+                el.submitBtn.addEventListener('click', handleLogin);
+
+                // Keyboard Form Submissions (Enter Key Validation)
+                const inputs = [el.usernameIn, el.passwordIn];
+                inputs.forEach(inputField => {
+                    inputField.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') {
+                            handleLogin();
+                        }
+                    });
+                });
+            }
+
+            // Global Logout Hook
+            el.logoutBtn.addEventListener('click', handleLogout);
+
+            // Execute Guard
+            init();
+        })();
+    </script>
+</body>
+</html>
